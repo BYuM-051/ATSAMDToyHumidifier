@@ -1,0 +1,11 @@
+{
+    "configurations": [
+        {
+            "name": "ATSAMD21",
+            "compileCommands": "${workspaceFolder}/build/compile_commands.json",
+            "intelliSenseMode": "windows-gcc-arm",
+            "compilerPath": "${workspaceFolder}/sdk/data/packages/DFRobot/tools/arm-none-eabi-gcc/7-2017q4/bin/arm-none-eabi-g++.exe"
+        }
+    ],
+    "version": 4
+}

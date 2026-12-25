@@ -1,0 +1,8 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label":"FireBeetle M0 Build","type":"shell","command":".\\build.cmd","group":{"kind":"build","isDefault":true},"problemMatcher":"$gcc"},
+    {"label":"FireBeetle M0 Upload","type":"shell","command":".\\upload.cmd","args":["${input:port}"],"problemMatcher":"$gcc"}
+  ],
+  "inputs":[{"id":"port","type":"promptString","description":"USB COM port (e.g. COM5)"}]
+}
