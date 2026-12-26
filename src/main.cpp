@@ -1,12 +1,18 @@
-#include <Arduino.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "assert.h"
 
-void setup() {
-  pinMode(LED_BUILTIN, OUTPUT);
-}
 
-void loop() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  delay(500);
-  digitalWrite(LED_BUILTIN, LOW);
-  delay(500);
+
+void app_main(void *pvParameters)
+{
+// TODO : Initialize UART logging if enabled
+
+
+// TODO : Initialize Board GPIO
+
+//
+
+
+    vTaskDelete(NULL);
 }

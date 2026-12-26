@@ -1,0 +1,15 @@
+# Will be generated as GPIO_Name
+Pin,	Name,		    Function,	Direction,	OutputType,	Pull,	Interrupt,	Default,	DriveStrength,	InputEnable,	ActiveLevel,	Comment
+TODO,	Humidifier,	    GPIO,		OUTPUT,		PUSH_PULL,	NONE,	NONE,		LOW,		NORMAL,			FALSE,			HIGH,			Humidifier IRLZ44NPBF Gate Pin
+TODO,   StatusLED,      GPIO,       OUTPUT,     PUSH_PULL,  NONE,   NONE,       LOW,        NORMAL,         FALSE,          HIGH,           Status LED
+TODO,	ARGB,		    GPIO,		OUTPUT,		PUSH_PULL,	NONE,	NONE,		LOW,		STRONG,			FALSE,			HIGH,			ARGB LED
+TODO,	TM1637DIO,	    GPIO,		BIDIR,		OPEN_DRAIN,	NONE,	NONE,		HIZ,		NORMAL,			TRUE,			NONE,			TM1637 DIO Pin
+TODO,	TM1637CLK,	    GPIO,		OUTPUT,		PUSH_PULL,	NONE,	NONE,		HIGH,		NORMAL,			FALSE,			NONE,			TM1637 SCL Pin
+TODO,	TOUCHON,	    PTC,		INPUT,		NONE,		NONE,   NONE,       HIZ,        NORMAL,         FALSE,          NONE,           TouchPanel 'ON' Btn
+TODO,   TOUCHUP,        PTC,		INPUT,		NONE,		NONE,   NONE,       HIZ,        NORMAL,         FALSE,          NONE,           TouchPanel 'UP' Btn
+TODO,   TOUCHDOWN,      PTC,		INPUT,		NONE,		NONE,   NONE,       HIZ,        NORMAL,         FALSE,          NONE,           TouchPanel 'DOWN' Btn
+TODO,   TOUCHLIGHT,     PTC,		INPUT,		NONE,		NONE,   NONE,       HIZ,        NORMAL,         FALSE,          NONE,           TouchPanel 'LIGHT' Btn
+TODO,   I2C_SDA,        I2C,        BIDIR,      OPEN_DRAIN, NONE,   NONE,       HIZ,        NORMAL,         TRUE,           NONE,           I2C Channel0 SDA
+TODO,   I2C_SCL,        I2C,        BIDIR,      OPEN_DRAIN, NONE,   NONE,       HIZ,        NORMAL,         TRUE,           NONE,           I2C Channel0 SCL
+#TODO,   WATER_LEVEL_A,  GPIO,       BIDIR,      OPEN_SOURCE,NONE,   NONE,       HIZ,        NORMAL,         TRUE,           HIGH,           Water level sensor 'A'Channel
+#TODO,   WATER_LEVEL_B,  GPIO,       BIDIR,      OPEN_SOURCE,NONE,   NONE,       HIZ,        NORMAL,         TRUE,           HIGH,           Water level sensor 'B'Channel

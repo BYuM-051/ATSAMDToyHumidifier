@@ -2,5 +2,6 @@
     "files.eol": "\r\n",
     "files.associations": {
         "*.ino": "cpp"
-    }
+    },
+    "editor.tabSize": 4
 }
