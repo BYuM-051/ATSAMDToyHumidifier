@@ -18,7 +18,7 @@ typedef enum
 
 typedef struct
 {
-    uint8_t value[4];
+    uint8_t value[4]; // Four ASCII characters, no terminator required
     sevenSegmentState_t state;
 } sevenSegmentFrame_t;
 
@@ -81,8 +81,8 @@ uiManagerInitState_t getUIManagerInitState(void);
 /**
  * @brief Set the state of a seven-segment display.
  *
- * @param value The value to display on the seven-segment display.
- * @param state The state to set for the display.
+ * @param sevenSegmentEntry Keep the frame alive until unvoteSevenSegment().
+ * @param priority Higher values take precedence. Ties keep insertion order.
  * @return int32_t Returns its id on success, or a negative error code on failure.
  */
 int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentEntry, uint8_t priority);

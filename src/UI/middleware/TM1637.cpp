@@ -3,11 +3,13 @@
 #include <atomic>
 #include <Arduino.h>
 #include <TM1637Display.h>
+#include <string.h>
 
 using std::atomic_bool;
 
 static atomic_bool sevenSegmentReady{false};
 static TM1637Display *display;
+static uint8_t previous[4];
 
 static int32_t toArduinoPin(uint32_t gpio)
 {
@@ -19,6 +21,48 @@ static int32_t toArduinoPin(uint32_t gpio)
             return i;
     }
     return -1;
+}
+
+// Bits 0..6 correspond to segments A..G. Use lower-case shapes where clearer.
+static uint8_t encodeASCII(uint8_t ch)
+{
+    static const uint8_t digits[] = {
+        0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f
+    };
+    if(ch >= '0' && ch <= '9')
+        return digits[ch - '0'];
+    if(ch >= 'a' && ch <= 'z')
+        ch -= 'a' - 'A';
+
+    switch(ch)
+    {
+        case 'A': return 0x77;
+        case 'B': return 0x7c;
+        case 'C': return 0x39;
+        case 'D': return 0x5e;
+        case 'E': return 0x79;
+        case 'F': return 0x71;
+        case 'G': return 0x3d;
+        case 'H': return 0x76;
+        case 'I': return 0x06;
+        case 'J': return 0x1e;
+        case 'L': return 0x38;
+        case 'N': return 0x54;
+        case 'O': return 0x3f;
+        case 'P': return 0x73;
+        case 'Q': return 0x67;
+        case 'R': return 0x50;
+        case 'S': return 0x6d;
+        case 'T': return 0x78;
+        case 'U': return 0x3e;
+        case 'Y': return 0x6e;
+        case 'Z': return 0x5b;
+        case '-': return SEG_G;
+        case '_': return SEG_D;
+        case '=': return SEG_G | SEG_D;
+        case '.': return 0x80;
+        default:  return 0;
+    }
 }
 
 bool tm1637Init(const tm1637Config_t *config)
@@ -40,13 +84,27 @@ bool tm1637Init(const tm1637Config_t *config)
     return true;
 }
 
-bool tm1637Update(uint8_t *data, uint8_t length)
+bool tm1637Update(const uint8_t *data, uint8_t length)
 {
+    if(!sevenSegmentReady || !data || length != sizeof(previous))
+        return false;
+
+    uint8_t segments[sizeof(previous)];
+    for(uint8_t i = 0; i < length; ++i)
+        segments[i] = encodeASCII(data[i]);
+
+    if(memcmp(previous, segments, sizeof(previous)) != 0)
+    {
+        display->setSegments(segments, length);
+        memcpy(previous, segments, sizeof(previous));
+    }
     return true;
 }
+
 bool tm1637Clear(void)
 {
-    return tm1637Update(nullptr, 0);
+    static const uint8_t blank[4] = {};
+    return tm1637Update(blank, sizeof(blank));
 }
 
 bool isSevenSegmentReady(void)
