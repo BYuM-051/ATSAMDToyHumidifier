@@ -40,3 +40,41 @@ typedef struct
     argbFrame_t *frames;
     size_t frameLength;
 } argbAnimation_t;
+
+typedef enum
+{
+    UIManagerInitSuccess,
+    UIManagerInitOutOfMemory,
+    UIManagerInitInvalidParameter,
+    UIManagerInitBusy,
+    UIManagerInitError,
+    UIManagerInitAlreadyInitialized
+} uiManagerInitResult_t;
+
+typedef enum
+{
+    UIManagerInitStateUninitialized,
+    UIManagerInitStateInitializing,
+    UIManagerInitStateInitialized,
+    UIManagerInitStateError
+} uiManagerInitState_t;
+
+#define UIManagerSevenSegmentRefreshRate 100 // Refresh rate in fps
+#define UIManagerARGBRefreshRate 100 // Refresh rate in fps for the ARGB LEDs
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @brief Initialize the UI manager.
+ *
+ * @return uiManagerInitResult_t Returns the result of the initialization attempt.
+ */
+uiManagerInitResult_t uiInit(void);
+
+uiManagerInitState_t getUIManagerInitState(void);
+
+#ifdef __cplusplus
+}
+#endif
