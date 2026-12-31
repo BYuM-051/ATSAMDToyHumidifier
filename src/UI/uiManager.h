@@ -61,6 +61,7 @@ typedef enum
 
 #define UIManagerCapacityDoublingFactor 2
 
+#define UIManagerSevenSegmentBlinkPeriod 300 // Blink period in milliseconds
 #define UIManagerSevenSegmentRefreshRate 100 // Refresh rate in fps
 #define UIManagerARGBRefreshRate 100 // Refresh rate in fps for the ARGB LEDs
 

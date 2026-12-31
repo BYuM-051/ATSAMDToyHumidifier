@@ -29,6 +29,8 @@ static uint32_t sevenSegmentEntryCount;
 static uint32_t sevenSegmentEntryCapacity;
 static int32_t nextSevenSegmentId = 0;
 const static uint32_t initialSevenSegmentEntryCapacity = 10;
+// Protected by uiMutex along with the winning entry.
+static TickType_t sevenSegmentStartTime;
 
 static SemaphoreHandle_t uiMutex;
 static _Atomic uiManagerInitState_t uiInitState = UIManagerInitStateUninitialized;
@@ -234,6 +236,8 @@ int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentFrame, uint8_t priorit
                 break;
             }
         }
+        if(sevenSegmentEntries[0].id == givenID)
+            sevenSegmentStartTime = xTaskGetTickCount();
 
         xSemaphoreGive(uiMutex);
         return givenID;
@@ -254,6 +258,8 @@ bool unvoteSevenSegment(int32_t id)
             {
                 memmove(&sevenSegmentEntries[i], &sevenSegmentEntries[i + 1], (sevenSegmentEntryCount - i - 1) * sizeof(sevenSegmentEntry_t));
                 sevenSegmentEntryCount--;
+                if(i == 0 && sevenSegmentEntryCount > 0)
+                    sevenSegmentStartTime = xTaskGetTickCount();
                 xSemaphoreGive(uiMutex);
                 return true;
             }
@@ -290,9 +296,31 @@ static void uiSevenSegmentUpdate(void *pvParameters)
     }
 
     const TickType_t period = configTICK_RATE_HZ / UIManagerSevenSegmentRefreshRate;
+    const TickType_t blinkPeriod = pdMS_TO_TICKS(UIManagerSevenSegmentBlinkPeriod);
     TickType_t lastWakeTime = xTaskGetTickCount();
     while(1)
     {
+        const bool semaphoreTaken = (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE);
+        configASSERT(semaphoreTaken);
+        if(semaphoreTaken)
+        {
+            sevenSegmentFrame_t frame = { .state = SEVEN_SEGMENT_OFF };
+            const TickType_t startTime = sevenSegmentStartTime;
+            if(sevenSegmentEntryCount > 0)
+                frame = *sevenSegmentEntries[0].sevenSegmentFrame;
+
+            xSemaphoreGive(uiMutex);
+
+            const TickType_t elapsed = xTaskGetTickCount() - startTime;
+            const bool visible = frame.state == SEVEN_SEGMENT_ON ||
+                (frame.state == SEVEN_SEGMENT_BLINK && elapsed % blinkPeriod < blinkPeriod / 2);
+
+            if(visible)
+                tm1637Update(frame.value, sizeof(frame.value));
+            else
+                tm1637Clear();
+        }
+
         xTaskDelayUntil(&lastWakeTime, period);
     }
 }
