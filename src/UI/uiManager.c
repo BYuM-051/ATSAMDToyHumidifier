@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdatomic.h>
 
+#include "boardGPIO.h"
 #include "TM1637.hpp"
 #include "ARGB.hpp"
 
@@ -38,11 +39,35 @@ static _Atomic uiManagerInitState_t uiInitState = UIManagerInitStateUninitialize
 static void uiARGBUpdate(void *pvParameters);
 static void uiSevenSegmentUpdate(void *pvParameters);
 
-// Keep the first peripheral task alive and idle until the last creation succeeds.
-static void startTM1637(void *uiTaskHandle)
+typedef struct
 {
+    const tm1637Config_t *config;
+    TaskHandle_t updateTask;
+    _Atomic bool failed;
+} tm1637TaskContext_t;
+
+// The init task can outlive uiInit(). Unassigned CSV pins leave the display disabled.
+#if defined(GPIO_TM1637CLK) && defined(GPIO_TM1637DIO)
+static const tm1637Config_t tm1637Config = {
+    .clk = GPIO_TM1637CLK,
+    .dio = GPIO_TM1637DIO,
+    .brightness = 5
+};
+static tm1637TaskContext_t tm1637Context = { .config = &tm1637Config };
+#else
+static tm1637TaskContext_t tm1637Context;
+#endif
+
+static void startTM1637(void *pvParameters)
+{
+    tm1637TaskContext_t *context = pvParameters;
+    // Wait until all tasks exist so cleanup can still cancel initialization.
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    tm1637Init(uiTaskHandle);
+    context->failed = !tm1637Init(context->config);
+
+    // Wake the consumer on failure too so it can exit.
+    xTaskNotifyGive(context->updateTask);
+    vTaskDelete(NULL);
 }
 
 uiManagerInitResult_t uiInit(void)
@@ -69,7 +94,6 @@ uiManagerInitResult_t uiInit(void)
 
     uiManagerInitResult_t result = UIManagerInitOutOfMemory;
     TaskHandle_t argbUpdateHandle = NULL;
-    TaskHandle_t segmentUpdateHandle = NULL;
     TaskHandle_t tm1637TaskHandle = NULL;
 
     uiMutex = xSemaphoreCreateMutex();
@@ -84,28 +108,31 @@ uiManagerInitResult_t uiInit(void)
     if(argbEntries == NULL)
         goto cleanup;
 
-    // Each peripheral notifies its own update task when ready.
     result = UIManagerInitError;
     if(xTaskCreate(uiARGBUpdate, "ARGB Task", 256, NULL, 1, &argbUpdateHandle) != pdPASS)
         goto cleanup;
-    if(xTaskCreate(uiSevenSegmentUpdate, "Segment Task", 256, NULL, 1, &segmentUpdateHandle) != pdPASS)
-        goto cleanup;
-    if(xTaskCreate(startTM1637, "TM1637 Init", 256, segmentUpdateHandle, 1, &tm1637TaskHandle) != pdPASS)
-        goto cleanup;
+    if(tm1637Context.config != NULL)
+    {
+        if(xTaskCreate(uiSevenSegmentUpdate, "Segment Task", 256, NULL, 1, &tm1637Context.updateTask) != pdPASS)
+            goto cleanup;
+        if(xTaskCreate(startTM1637, "TM1637 Init", 256, &tm1637Context, 1, &tm1637TaskHandle) != pdPASS)
+            goto cleanup;
+    }
     if(xTaskCreate(argbInit, "ARGB Init", 256, argbUpdateHandle, 1, NULL) != pdPASS)
         goto cleanup;
 
     sevenSegmentEntryCapacity = initialSevenSegmentEntryCapacity;
     argbEntryCapacity = initialARGBEntryCapacity;
     uiInitState = UIManagerInitStateInitialized;
-    xTaskNotifyGive(tm1637TaskHandle);
+    if(tm1637TaskHandle != NULL)
+        xTaskNotifyGive(tm1637TaskHandle);
     return UIManagerInitSuccess;
 
 cleanup:
     if(tm1637TaskHandle != NULL)
         vTaskDelete(tm1637TaskHandle);
-    if(segmentUpdateHandle != NULL)
-        vTaskDelete(segmentUpdateHandle);
+    if(tm1637Context.updateTask != NULL)
+        vTaskDelete(tm1637Context.updateTask);
     if(argbUpdateHandle != NULL)
         vTaskDelete(argbUpdateHandle);
 
@@ -200,7 +227,8 @@ bool unvoteARGB(int32_t id)
 
 int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentFrame, uint8_t priority)
 {
-    if(sevenSegmentFrame == NULL || uiInitState != UIManagerInitStateInitialized)
+    if(sevenSegmentFrame == NULL || uiInitState != UIManagerInitStateInitialized ||
+       tm1637Context.config == NULL || tm1637Context.failed)
         return -1;
 
     if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
@@ -290,9 +318,11 @@ static void uiARGBUpdate(void *pvParameters)
 static void uiSevenSegmentUpdate(void *pvParameters)
 {
     (void)pvParameters;
-    while(isSevenSegmentReady() == false)
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if(!isSevenSegmentReady())
     {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        vTaskDelete(NULL);
+        return;
     }
 
     const TickType_t period = configTICK_RATE_HZ / UIManagerSevenSegmentRefreshRate;

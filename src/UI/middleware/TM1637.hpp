@@ -7,11 +7,18 @@
 extern "C" {
 #endif
 
+typedef struct
+{
+    uint32_t clk; // SAMD GPIO number (32 * port + bit)
+    uint32_t dio;
+    uint8_t brightness; // 0..7
+} tm1637Config_t;
+
+bool tm1637Init(const tm1637Config_t *config);
+bool isSevenSegmentReady(void);
+
 bool tm1637Update(uint8_t *data, uint8_t length);
 bool tm1637Clear(void);
-void tm1637Init(void *pvParameters);
-void tm1637Ceremony(void *pvParameters);
-bool isSevenSegmentReady(void);
 
 #ifdef __cplusplus
 }
