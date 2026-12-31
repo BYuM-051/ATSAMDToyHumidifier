@@ -59,6 +59,8 @@ typedef enum
     UIManagerInitStateError
 } uiManagerInitState_t;
 
+#define UIManagerCapacityDoublingFactor 2
+
 #define UIManagerSevenSegmentRefreshRate 100 // Refresh rate in fps
 #define UIManagerARGBRefreshRate 100 // Refresh rate in fps for the ARGB LEDs
 
@@ -74,6 +76,40 @@ extern "C" {
 uiManagerInitResult_t uiInit(void);
 
 uiManagerInitState_t getUIManagerInitState(void);
+
+/**
+ * @brief Set the state of a seven-segment display.
+ *
+ * @param value The value to display on the seven-segment display.
+ * @param state The state to set for the display.
+ * @return int32_t Returns its id on success, or a negative error code on failure.
+ */
+int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentEntry, uint8_t priority);
+
+/**
+ * @brief Unset the state of a seven-segment display.
+ *
+ * @param id The ID of the display to unset.
+ * @return bool Returns true on success, or false on failure.
+ */
+bool unvoteSevenSegment(int32_t id);
+
+/**
+ * @brief Vote for an ARGB animation with a given priority.
+ *
+ * @param argbAnimation Pointer to the ARGB animation.
+ * @param priority The priority of the animation.
+ * @return int32_t Returns its id on success, or a negative error code on failure.
+ */
+int32_t voteARGB(argbAnimation_t *argbAnimation, uint8_t priority);
+
+/**
+ * @brief Unset an ARGB animation.
+ *
+ * @param id The ID of the animation to unset.
+ * @return bool Returns true on success, or false on failure.
+ */
+bool unvoteARGB(int32_t id);
 
 #ifdef __cplusplus
 }

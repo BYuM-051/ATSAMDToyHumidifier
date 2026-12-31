@@ -1,6 +1,7 @@
 #include "uiManager.h"
 
 #include <stdlib.h>
+#include <string.h>
 #include <stdatomic.h>
 
 #include "TM1637.hpp"
@@ -13,7 +14,9 @@ typedef struct
     uint8_t priority;
 } argbAnimationEntry_t;
 static argbAnimationEntry_t *argbEntries;
+static uint32_t argbEntryCount;
 static uint32_t argbEntryCapacity;
+static int32_t nextARGBId = 0;
 const static uint32_t initialARGBEntryCapacity = 10;
 typedef struct
 {
@@ -22,7 +25,9 @@ typedef struct
     uint8_t priority;
 } sevenSegmentEntry_t;
 static sevenSegmentEntry_t *sevenSegmentEntries;
+static uint32_t sevenSegmentEntryCount;
 static uint32_t sevenSegmentEntryCapacity;
+static int32_t nextSevenSegmentId = 0;
 const static uint32_t initialSevenSegmentEntryCapacity = 10;
 
 static SemaphoreHandle_t uiMutex;
@@ -119,6 +124,144 @@ cleanup:
 uiManagerInitState_t getUIManagerInitState(void)
 {
     return uiInitState;
+}
+
+int32_t voteARGB(argbAnimation_t *argbAnimation, uint8_t priority)
+{
+    if(uiInitState != UIManagerInitStateInitialized)
+        return -1;
+
+    if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
+    {
+        //Implement voting logic for ARGB animations
+        if(argbEntryCount >= argbEntryCapacity)
+        {
+            argbAnimationEntry_t *tmp = argbEntries;
+            argbEntries = realloc(argbEntries, sizeof(argbAnimationEntry_t) * argbEntryCapacity * UIManagerCapacityDoublingFactor);
+            if(argbEntries == NULL)
+            {
+                argbEntries = tmp;
+                xSemaphoreGive(uiMutex);
+                return -1;
+            }
+            argbEntryCapacity = argbEntryCapacity * UIManagerCapacityDoublingFactor;
+        }
+        int32_t givenID = nextARGBId++;
+        argbEntries[argbEntryCount].id = givenID;
+        argbEntries[argbEntryCount].animations = argbAnimation;
+        argbEntries[argbEntryCount].priority = priority;
+        argbEntryCount++;
+
+        for(uint32_t i = argbEntryCount - 1; i > 0; i--)
+        {
+            //Insertion sorting
+            if(argbEntries[i].priority > argbEntries[i - 1].priority)
+            {
+                argbAnimationEntry_t temp = argbEntries[i];
+                argbEntries[i] = argbEntries[i - 1];
+                argbEntries[i - 1] = temp;
+            }
+            else
+            {
+                break;
+            }
+
+        }
+        xSemaphoreGive(uiMutex);
+        return givenID;
+    }
+    return -1;
+}
+
+bool unvoteARGB(int32_t id)
+{
+    if(uiInitState != UIManagerInitStateInitialized)
+        return false;
+
+    if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
+    {
+        for(uint32_t i = 0; i < argbEntryCount; i++)
+        {
+            if(argbEntries[i].id == id)
+            {
+                memmove(&argbEntries[i], &argbEntries[i + 1], (argbEntryCount - i - 1) * sizeof(argbAnimationEntry_t));
+                argbEntryCount--;
+                xSemaphoreGive(uiMutex);
+                return true;
+            }
+        }
+        xSemaphoreGive(uiMutex);
+        return false;
+    }
+    return false;
+}
+
+int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentFrame, uint8_t priority)
+{
+    if(sevenSegmentFrame == NULL || uiInitState != UIManagerInitStateInitialized)
+        return -1;
+
+    if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
+    {
+        if(sevenSegmentEntryCount >= sevenSegmentEntryCapacity)
+        {
+            sevenSegmentEntry_t *tmp = sevenSegmentEntries;
+            sevenSegmentEntries = realloc(sevenSegmentEntries, sizeof(sevenSegmentEntry_t) * sevenSegmentEntryCapacity * UIManagerCapacityDoublingFactor);
+            if(sevenSegmentEntries == NULL)
+            {
+                sevenSegmentEntries = tmp;
+                xSemaphoreGive(uiMutex);
+                return -1;
+            }
+            sevenSegmentEntryCapacity = sevenSegmentEntryCapacity * UIManagerCapacityDoublingFactor;
+        }
+        int32_t givenID = nextSevenSegmentId++;
+        sevenSegmentEntries[sevenSegmentEntryCount].id = givenID;
+        sevenSegmentEntries[sevenSegmentEntryCount].sevenSegmentFrame = sevenSegmentFrame;
+        sevenSegmentEntries[sevenSegmentEntryCount].priority = priority;
+        sevenSegmentEntryCount++;
+
+        for(uint32_t i = sevenSegmentEntryCount - 1; i > 0; i--)
+        {
+            if(sevenSegmentEntries[i].priority > sevenSegmentEntries[i - 1].priority)
+            {
+                sevenSegmentEntry_t temp = sevenSegmentEntries[i];
+                sevenSegmentEntries[i] = sevenSegmentEntries[i - 1];
+                sevenSegmentEntries[i - 1] = temp;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        xSemaphoreGive(uiMutex);
+        return givenID;
+    }
+    return -1;
+}
+
+bool unvoteSevenSegment(int32_t id)
+{
+    if(uiInitState != UIManagerInitStateInitialized)
+        return false;
+
+    if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
+    {
+        for(uint32_t i = 0; i < sevenSegmentEntryCount; i++)
+        {
+            if(sevenSegmentEntries[i].id == id)
+            {
+                memmove(&sevenSegmentEntries[i], &sevenSegmentEntries[i + 1], (sevenSegmentEntryCount - i - 1) * sizeof(sevenSegmentEntry_t));
+                sevenSegmentEntryCount--;
+                xSemaphoreGive(uiMutex);
+                return true;
+            }
+        }
+        xSemaphoreGive(uiMutex);
+        return false;
+    }
+    return false;
 }
 
 static void uiARGBUpdate(void *pvParameters)
