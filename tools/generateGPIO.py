@@ -46,22 +46,23 @@ def suffix(field):
 def read_rows(source):
     with source.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, skipinitialspace=True, strict=True)
-        header = False
+        header = None
         try:
             for row in reader:
                 row = [value.strip() for value in row]
                 if not row or (len(row) == 1 and not row[0]) or row[0].startswith("#"):
                     continue
                 if not header:
-                    if row != FIELDS:
+                    # OutputType may follow Direction or precede the final Comment.
+                    if row not in (FIELDS, FIELDS[:4] + ["OutputType"] + FIELDS[4:-2] + ["Comment"]):
                         raise ValueError("expected header: " + ", ".join(FIELDS))
-                    header = True
+                    header = row
                     continue
                 if len(row) == len(FIELDS) - 1:
                     row.append("")  # Comment may be omitted.
                 if len(row) != len(FIELDS):
                     raise ValueError(f"expected {len(FIELDS)} columns, got {len(row)}")
-                yield reader.line_num, dict(zip(FIELDS, row))
+                yield reader.line_num, dict(zip(header, row))
             if not header:
                 raise ValueError("missing CSV header")
         except (csv.Error, ValueError) as exc:
