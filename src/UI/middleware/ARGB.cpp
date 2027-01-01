@@ -2,10 +2,27 @@
 
 #include <atomic>
 
-#include "FreeRTOS.h"
-#include "task.h"
+#include "Arduino.h"
+#include "Adafruit_NeoPixel.h"
 
-static std::atomic_bool argbReady{false};
+#include "boardSettings.h"
+
+using std::atomic_bool;
+
+static atomic_bool argbReady{false};
+static Adafruit_NeoPixel *strip;
+
+static int16_t toArduinoPin(uint32_t gpio)
+{
+    const uint32_t count = PINS_COUNT;
+    for(uint32_t i = 0; i < count; ++i)
+    {
+        const auto &pin = g_APinDescription[i];
+        if(pin.ulPort != NOT_A_PORT && pin.ulPort == gpio / 32 && pin.ulPin == gpio % 32)
+            return i;
+    }
+    return -1;
+}
 
 bool argbUpdate(uint8_t *data, uint8_t length)
 {
@@ -18,20 +35,27 @@ bool argbClear(void)
     return false;
 }
 
-void argbInit(void *pvParameters)
+bool argbInit(uint32_t gpio, uint8_t count)
 {
-// TODO : Implement the initialization logic for the ARGB LEDs here
+    if(argbReady || count == 0 || count > UINT8_MAX / 3U)
+        return false;
 
+    const int16_t pin = toArduinoPin(gpio);
+    if(pin < 0)
+        return false;
 
-// TODO : Ceremony for ARGB LEDs
-    argbReady.store(true);
-    xTaskNotifyGive(static_cast<TaskHandle_t>(pvParameters));
-    goto final;
-final :
-    vTaskDelete(NULL);
+    static Adafruit_NeoPixel device(count, pin, ARGBColorOrder | ARGBSignalRate);
+    if(device.numPixels() != count || !device.begin())
+        return false;
+
+    strip = &device;
+    strip->clear();
+    strip->show();
+    argbReady = true;
+    return true;
 }
 
 bool isARGBReady(void)
 {
-    return argbReady.load();
+    return argbReady;
 }

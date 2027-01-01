@@ -7,6 +7,8 @@
 #include "FreeRTOS.h"
 #include "semphr.h"
 
+#include "boardSettings.h"
+
 typedef enum
 {
     SEVEN_SEGMENT_OFF = 0,
@@ -21,8 +23,6 @@ typedef struct
     uint8_t value[4]; // Four ASCII characters, no terminator required
     sevenSegmentState_t state;
 } sevenSegmentFrame_t;
-
-#define ARGBNodeCount 16
 
 typedef struct
 {

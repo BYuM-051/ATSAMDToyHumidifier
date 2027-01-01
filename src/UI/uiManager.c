@@ -14,11 +14,20 @@ typedef struct
     argbAnimation_t *animations;
     uint8_t priority;
 } argbAnimationEntry_t;
+static_assert(sizeof(rgbFrame_t) == 3 && ARGBNodeCount > 0 && ARGBNodeCount * 3 <= UINT8_MAX);
 static argbAnimationEntry_t *argbEntries;
 static uint32_t argbEntryCount;
 static uint32_t argbEntryCapacity;
 static int32_t nextARGBId = 0;
-const static uint32_t initialARGBEntryCapacity = 10;
+const static uint32_t initialARGBEntryCapacity = 10U;
+static _Atomic bool argbInitFailed;
+
+#ifdef GPIO_ARGB
+static constexpr uint32_t argbGPIO = GPIO_ARGB;
+#else
+static constexpr uint32_t argbGPIO = UINT32_MAX;
+#endif
+
 typedef struct
 {
     int32_t id;
@@ -29,7 +38,7 @@ static sevenSegmentEntry_t *sevenSegmentEntries;
 static uint32_t sevenSegmentEntryCount;
 static uint32_t sevenSegmentEntryCapacity;
 static int32_t nextSevenSegmentId = 0;
-const static uint32_t initialSevenSegmentEntryCapacity = 10;
+const static uint32_t initialSevenSegmentEntryCapacity = 10U;
 // Protected by uiMutex along with the winning entry.
 static TickType_t sevenSegmentStartTime;
 
@@ -57,6 +66,14 @@ static tm1637TaskContext_t tm1637Context = { .config = &tm1637Config };
 #else
 static tm1637TaskContext_t tm1637Context;
 #endif
+
+static void startARGB(void *pvParameters)
+{
+    TaskHandle_t updateTask = pvParameters;
+    argbInitFailed = !argbInit(argbGPIO, ARGBNodeCount);
+    xTaskNotifyGive(updateTask);
+    vTaskDelete(NULL);
+}
 
 static void startTM1637(void *pvParameters)
 {
@@ -104,12 +121,16 @@ uiManagerInitResult_t uiInit(void)
     if(sevenSegmentEntries == NULL)
         goto cleanup;
 
-    argbEntries = malloc(sizeof(*argbEntries) * initialARGBEntryCapacity);
-    if(argbEntries == NULL)
-        goto cleanup;
+    if(argbGPIO != UINT32_MAX)
+    {
+        argbEntries = malloc(sizeof(*argbEntries) * initialARGBEntryCapacity);
+        if(argbEntries == NULL)
+            goto cleanup;
+    }
 
     result = UIManagerInitError;
-    if(xTaskCreate(uiARGBUpdate, "ARGB Task", 256, NULL, 1, &argbUpdateHandle) != pdPASS)
+    if(argbEntries != NULL &&
+       xTaskCreate(uiARGBUpdate, "ARGB Task", 256, NULL, 1, &argbUpdateHandle) != pdPASS)
         goto cleanup;
     if(tm1637Context.config != NULL)
     {
@@ -118,7 +139,8 @@ uiManagerInitResult_t uiInit(void)
         if(xTaskCreate(startTM1637, "TM1637 Init", 256, &tm1637Context, 1, &tm1637TaskHandle) != pdPASS)
             goto cleanup;
     }
-    if(xTaskCreate(argbInit, "ARGB Init", 256, argbUpdateHandle, 1, NULL) != pdPASS)
+    if(argbUpdateHandle != NULL &&
+       xTaskCreate(startARGB, "ARGB Init", 256, argbUpdateHandle, 1, NULL) != pdPASS)
         goto cleanup;
 
     sevenSegmentEntryCapacity = initialSevenSegmentEntryCapacity;
@@ -157,7 +179,7 @@ uiManagerInitState_t getUIManagerInitState(void)
 
 int32_t voteARGB(argbAnimation_t *argbAnimation, uint8_t priority)
 {
-    if(uiInitState != UIManagerInitStateInitialized)
+    if(uiInitState != UIManagerInitStateInitialized || argbGPIO == UINT32_MAX || argbInitFailed)
         return -1;
 
     if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
@@ -301,9 +323,11 @@ bool unvoteSevenSegment(int32_t id)
 static void uiARGBUpdate(void *pvParameters)
 {
     (void)pvParameters;
-    while(isARGBReady() == false)
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if(!isARGBReady())
     {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        vTaskDelete(NULL);
+        return;
     }
 
     const TickType_t period = configTICK_RATE_HZ / UIManagerARGBRefreshRate;

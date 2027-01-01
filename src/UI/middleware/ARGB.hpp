@@ -7,10 +7,13 @@
 extern "C" {
 #endif
 
-bool argbUpdate(uint8_t *data, uint8_t length);
-bool argbClear(void);
-void argbInit(void *pvParameters);
+bool argbInit(uint32_t gpio, uint8_t count);
+
 bool isARGBReady(void);
+
+bool argbUpdate(uint8_t *data, uint8_t length);
+
+bool argbClear(void);
 
 #ifdef __cplusplus
 }
