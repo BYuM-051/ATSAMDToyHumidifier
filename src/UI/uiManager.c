@@ -68,6 +68,11 @@ static tm1637TaskContext_t tm1637Context = { .config = &tm1637Config };
 static tm1637TaskContext_t tm1637Context;
 #endif
 
+/**
+ * @brief Initialize the strip, notify the update task even on failure, then exit.
+ *
+ * @param pvParameters Handle of the ARGB update task.
+ */
 static void startARGB(void *pvParameters)
 {
     TaskHandle_t updateTask = pvParameters;
@@ -226,6 +231,12 @@ int32_t voteARGB(const argbAnimation_t *argbAnimation, uint8_t priority)
     return id;
 }
 
+/**
+ * @brief Remove a vote and restart playback if the winning entry changed.
+ *
+ * @pre The caller holds uiMutex.
+ * @param index Position in the priority-sorted ARGB entry array.
+ */
 static void removeARGBEntry(uint32_t index)
 {
     --argbEntryCount;
@@ -329,6 +340,14 @@ bool unvoteSevenSegment(int32_t id)
     return false;
 }
 
+/**
+ * @brief Advance the winning animation and copy its current RGB frame.
+ *
+ * Completed non-looping votes are removed before selecting the next frame.
+ * @pre Called by the ARGB update task while holding uiMutex.
+ * @param[out] pixels Buffer for ARGBNodeCount packed RGB triples.
+ * @return True if a frame was copied, false if no votes remain.
+ */
 static bool copyARGBFrame(uint8_t *pixels)
 {
     static size_t frameIndex;
@@ -368,6 +387,11 @@ static bool copyARGBFrame(uint8_t *pixels)
     return false;
 }
 
+/**
+ * @brief Refresh the strip at the configured rate, transmitting outside uiMutex.
+ *
+ * @param pvParameters Unused.
+ */
 static void uiARGBUpdate(void *pvParameters)
 {
     (void)pvParameters;

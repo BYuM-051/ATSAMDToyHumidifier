@@ -12,6 +12,12 @@ using std::atomic_bool;
 static atomic_bool argbReady{false};
 static Adafruit_NeoPixel *strip;
 
+/**
+ * @brief Find the Arduino pin for a SAMD GPIO number.
+ *
+ * @param gpio GPIO number encoded as 32 * port + bit.
+ * @return Arduino pin index, or -1 if the board has no matching pin.
+ */
 static int16_t toArduinoPin(uint32_t gpio)
 {
     const uint32_t count = PINS_COUNT;

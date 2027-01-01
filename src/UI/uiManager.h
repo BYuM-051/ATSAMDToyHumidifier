@@ -77,6 +77,11 @@ extern "C" {
  */
 uiManagerInitResult_t uiInit(void);
 
+/**
+ * @brief Get the current initialization state of the UI manager.
+ *
+ * @return uiManagerInitState_t The current initialization state of the UI manager.
+ */
 uiManagerInitState_t getUIManagerInitState(void);
 
 /**
@@ -97,19 +102,23 @@ int32_t voteSevenSegment(sevenSegmentFrame_t *sevenSegmentEntry, uint8_t priorit
 bool unvoteSevenSegment(int32_t id);
 
 /**
- * @brief Vote for an ARGB animation with a given priority.
+ * @brief Register an ARGB animation for priority-based playback.
  *
- * @param argbAnimation Pointer to the ARGB animation.
- * @param priority The priority of the animation.
- * @return int32_t Returns its id on success, or a negative error code on failure.
+ * Playback restarts at frame zero when a vote regains priority. A frame with
+ * zero duration holds indefinitely. Non-looping votes expire automatically
+ * after the last timed frame.
+ *
+ * @param argbAnimation Keep the animation and frames alive and unchanged while voted.
+ * @param priority Higher values win. Equal priorities keep insertion order.
+ * @return Nonnegative vote ID on success, or -1 on failure.
  */
 int32_t voteARGB(const argbAnimation_t *argbAnimation, uint8_t priority);
 
 /**
- * @brief Unset an ARGB animation.
+ * @brief Cancel an ARGB vote by ID.
  *
- * @param id The ID of the animation to unset.
- * @return bool Returns true on success, or false on failure.
+ * @param id Vote ID returned by voteARGB().
+ * @return True if removed, false if unavailable, unknown or already expired.
  */
 bool unvoteARGB(int32_t id);
 
