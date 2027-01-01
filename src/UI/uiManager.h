@@ -37,7 +37,7 @@ typedef struct
 } argbFrame_t;
 typedef struct
 {
-    argbFrame_t *frames;
+    const argbFrame_t *frames;
     size_t frameLength;
 } argbAnimation_t;
 
@@ -102,7 +102,7 @@ bool unvoteSevenSegment(int32_t id);
  * @param priority The priority of the animation.
  * @return int32_t Returns its id on success, or a negative error code on failure.
  */
-int32_t voteARGB(argbAnimation_t *argbAnimation, uint8_t priority);
+int32_t voteARGB(const argbAnimation_t *argbAnimation, uint8_t priority);
 
 /**
  * @brief Unset an ARGB animation.

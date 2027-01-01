@@ -11,7 +11,7 @@
 typedef struct
 {
     int32_t id;
-    argbAnimation_t *animations;
+    const argbAnimation_t *animation;
     uint8_t priority;
 } argbAnimationEntry_t;
 static_assert(sizeof(rgbFrame_t) == 3 && ARGBNodeCount > 0 && ARGBNodeCount * 3 <= UINT8_MAX);
@@ -177,51 +177,56 @@ uiManagerInitState_t getUIManagerInitState(void)
     return uiInitState;
 }
 
-int32_t voteARGB(argbAnimation_t *argbAnimation, uint8_t priority)
+int32_t voteARGB(const argbAnimation_t *argbAnimation, uint8_t priority)
 {
-    if(uiInitState != UIManagerInitStateInitialized || argbGPIO == UINT32_MAX || argbInitFailed)
+    if(uiInitState != UIManagerInitStateInitialized || argbGPIO == UINT32_MAX || argbInitFailed ||
+       argbAnimation == NULL || argbAnimation->frames == NULL || argbAnimation->frameLength == 0)
         return -1;
 
-    if (xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE)
+    for(size_t i = 0; i < argbAnimation->frameLength; ++i)
     {
-        //Implement voting logic for ARGB animations
-        if(argbEntryCount >= argbEntryCapacity)
-        {
-            argbAnimationEntry_t *tmp = argbEntries;
-            argbEntries = realloc(argbEntries, sizeof(argbAnimationEntry_t) * argbEntryCapacity * UIManagerCapacityDoublingFactor);
-            if(argbEntries == NULL)
-            {
-                argbEntries = tmp;
-                xSemaphoreGive(uiMutex);
-                return -1;
-            }
-            argbEntryCapacity = argbEntryCapacity * UIManagerCapacityDoublingFactor;
-        }
-        int32_t givenID = nextARGBId++;
-        argbEntries[argbEntryCount].id = givenID;
-        argbEntries[argbEntryCount].animations = argbAnimation;
-        argbEntries[argbEntryCount].priority = priority;
-        argbEntryCount++;
-
-        for(uint32_t i = argbEntryCount - 1; i > 0; i--)
-        {
-            //Insertion sorting
-            if(argbEntries[i].priority > argbEntries[i - 1].priority)
-            {
-                argbAnimationEntry_t temp = argbEntries[i];
-                argbEntries[i] = argbEntries[i - 1];
-                argbEntries[i - 1] = temp;
-            }
-            else
-            {
-                break;
-            }
-
-        }
-        xSemaphoreGive(uiMutex);
-        return givenID;
+        if(argbAnimation->frames[i].durationMS < 0)
+            return -1;
     }
-    return -1;
+
+    if(xSemaphoreTake(uiMutex, portMAX_DELAY) != pdTRUE)
+        return -1;
+
+    if(argbEntryCount == argbEntryCapacity)
+    {
+        const uint32_t capacity = argbEntryCapacity * UIManagerCapacityDoublingFactor;
+        argbAnimationEntry_t *entries = realloc(argbEntries, sizeof(*entries) * capacity);
+        if(entries == NULL)
+        {
+            xSemaphoreGive(uiMutex);
+            return -1;
+        }
+        argbEntries = entries;
+        argbEntryCapacity = capacity;
+    }
+
+    // Equal priorities keep their insertion order.
+    uint32_t index = argbEntryCount;
+    while(index > 0 && argbEntries[index - 1].priority < priority)
+    {
+        argbEntries[index] = argbEntries[index - 1];
+        --index;
+    }
+    const int32_t id = nextARGBId++;
+    argbEntries[index] = (argbAnimationEntry_t){
+        .id = id,
+        .animation = argbAnimation,
+        .priority = priority
+    };
+    ++argbEntryCount;
+    xSemaphoreGive(uiMutex);
+    return id;
+}
+
+static void removeARGBEntry(uint32_t index)
+{
+    --argbEntryCount;
+    memmove(&argbEntries[index], &argbEntries[index + 1], (argbEntryCount - index) * sizeof(*argbEntries));
 }
 
 bool unvoteARGB(int32_t id)
@@ -235,8 +240,7 @@ bool unvoteARGB(int32_t id)
         {
             if(argbEntries[i].id == id)
             {
-                memmove(&argbEntries[i], &argbEntries[i + 1], (argbEntryCount - i - 1) * sizeof(argbAnimationEntry_t));
-                argbEntryCount--;
+                removeARGBEntry(i);
                 xSemaphoreGive(uiMutex);
                 return true;
             }
