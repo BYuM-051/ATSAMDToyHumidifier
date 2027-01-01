@@ -1,9 +1,10 @@
 #include "TM1637.hpp"
 
 #include <atomic>
-#include <Arduino.h>
-#include <TM1637Display.h>
 #include <string.h>
+
+#include "Arduino.h"
+#include "TM1637Display.h"
 
 using std::atomic_bool;
 
@@ -26,8 +27,18 @@ static int32_t toArduinoPin(uint32_t gpio)
 // Bits 0..6 correspond to segments A..G. Use lower-case shapes where clearer.
 static uint8_t encodeASCII(uint8_t ch)
 {
-    static const uint8_t digits[] = {
-        0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f
+    static const uint8_t digits[] =
+    {
+        0x3f, // 0
+        0x06, // 1
+        0x5b, // 2
+        0x4f, // 3
+        0x66, // 4
+        0x6d, // 5
+        0x7d, // 6
+        0x07, // 7
+        0x7f, // 8
+        0x6f  // 9
     };
     if(ch >= '0' && ch <= '9')
         return digits[ch - '0'];
@@ -61,7 +72,8 @@ static uint8_t encodeASCII(uint8_t ch)
         case '_': return SEG_D;
         case '=': return SEG_G | SEG_D;
         case '.': return 0x80;
-        default:  return 0;
+        case ' ': return 0x00; // Space character
+        default:  return 0x00; // Unknown character, display as blank
     }
 }
 
