@@ -39,6 +39,7 @@ typedef struct
 {
     const argbFrame_t *frames;
     size_t frameLength;
+    bool loop; // Otherwise removed after the last timed frame.
 } argbAnimation_t;
 
 typedef enum

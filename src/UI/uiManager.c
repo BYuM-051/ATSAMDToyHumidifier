@@ -20,6 +20,7 @@ static uint32_t argbEntryCount;
 static uint32_t argbEntryCapacity;
 static int32_t nextARGBId = 0;
 const static uint32_t initialARGBEntryCapacity = 10U;
+static bool argbRestart; // Protected by uiMutex.
 static _Atomic bool argbInitFailed;
 
 #ifdef GPIO_ARGB
@@ -219,6 +220,8 @@ int32_t voteARGB(const argbAnimation_t *argbAnimation, uint8_t priority)
         .priority = priority
     };
     ++argbEntryCount;
+    if(index == 0)
+        argbRestart = true;
     xSemaphoreGive(uiMutex);
     return id;
 }
@@ -227,6 +230,8 @@ static void removeARGBEntry(uint32_t index)
 {
     --argbEntryCount;
     memmove(&argbEntries[index], &argbEntries[index + 1], (argbEntryCount - index) * sizeof(*argbEntries));
+    if(index == 0)
+        argbRestart = true;
 }
 
 bool unvoteARGB(int32_t id)
@@ -324,6 +329,45 @@ bool unvoteSevenSegment(int32_t id)
     return false;
 }
 
+static bool copyARGBFrame(uint8_t *pixels)
+{
+    static size_t frameIndex;
+    static TickType_t frameStartTime;
+    const TickType_t now = xTaskGetTickCount();
+
+    while(argbEntryCount > 0)
+    {
+        const argbAnimation_t *animation = argbEntries[0].animation;
+        if(argbRestart)
+        {
+            frameIndex = 0;
+            frameStartTime = now;
+            argbRestart = false;
+        }
+
+        const argbFrame_t *frame = &animation->frames[frameIndex];
+        const TickType_t duration = pdMS_TO_TICKS(frame->durationMS);
+        if(frame->durationMS > 0 && now - frameStartTime >= duration)
+        {
+            if(++frameIndex == animation->frameLength)
+            {
+                if(!animation->loop)
+                {
+                    removeARGBEntry(0);
+                    continue; // Display the next winner without a blank tick.
+                }
+                frameIndex = 0;
+            }
+            frameStartTime = now;
+            frame = &animation->frames[frameIndex];
+        }
+
+        memcpy(pixels, frame->frames, sizeof(frame->frames));
+        return true;
+    }
+    return false;
+}
+
 static void uiARGBUpdate(void *pvParameters)
 {
     (void)pvParameters;
@@ -338,7 +382,18 @@ static void uiARGBUpdate(void *pvParameters)
     TickType_t lastWakeTime = xTaskGetTickCount();
     while(1)
     {
-        // TODO : Implement UI task logic for ARGB
+        uint8_t pixels[ARGBNodeCount * sizeof(rgbFrame_t)];
+        const bool locked = xSemaphoreTake(uiMutex, portMAX_DELAY) == pdTRUE;
+        configASSERT(locked);
+        if(locked)
+        {
+            const bool active = copyARGBFrame(pixels);
+            xSemaphoreGive(uiMutex);
+            if(active)
+                argbUpdate(pixels, sizeof(pixels));
+            else
+                argbClear();
+        }
         xTaskDelayUntil(&lastWakeTime, period);
     }
 }
