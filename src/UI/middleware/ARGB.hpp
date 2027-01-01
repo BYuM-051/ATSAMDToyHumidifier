@@ -11,7 +11,7 @@ bool argbInit(uint32_t gpio, uint8_t count);
 
 bool isARGBReady(void);
 
-bool argbUpdate(uint8_t *data, uint8_t length);
+bool argbUpdate(const uint8_t *data, uint8_t length);
 
 bool argbClear(void);
 

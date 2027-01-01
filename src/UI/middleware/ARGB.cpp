@@ -24,15 +24,43 @@ static int16_t toArduinoPin(uint32_t gpio)
     return -1;
 }
 
-bool argbUpdate(uint8_t *data, uint8_t length)
+bool argbUpdate(const uint8_t *data, uint8_t length)
 {
-// TODO : Implement the update logic for the ARGB LEDs here
-    return false;
+    if(!argbReady || !data || length != strip->numPixels() * 3U)
+        return false;
+
+    // Compare logical RGB values. NeoPixel owns the GRB wire order.
+    bool changed = false;
+    for(uint16_t i = 0; i < strip->numPixels(); ++i)
+    {
+        const uint8_t *pixel = data + i * 3U;
+        const uint32_t color = Adafruit_NeoPixel::Color(pixel[0], pixel[1], pixel[2]);
+        if(strip->getPixelColor(i) != color)
+        {
+            strip->setPixelColor(i, color);
+            changed = true;
+        }
+    }
+    if(changed)
+        strip->show();
+    return true;
 }
+
 bool argbClear(void)
 {
-// TODO : Implement the clear logic for the ARGB LEDs here
-    return false;
+    if(!argbReady)
+        return false;
+
+    for(uint16_t i = 0; i < strip->numPixels(); ++i)
+    {
+        if(strip->getPixelColor(i) != 0)
+        {
+            strip->clear();
+            strip->show();
+            break;
+        }
+    }
+    return true;
 }
 
 bool argbInit(uint32_t gpio, uint8_t count)
